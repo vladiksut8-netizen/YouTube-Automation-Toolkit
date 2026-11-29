@@ -1,6 +1,7 @@
 import csv
 import io
 import unittest
+from urllib.error import HTTPError
 from unittest.mock import patch
 
 import youtube_analyzer as analyzer
@@ -94,13 +95,11 @@ class AnalyzerTests(unittest.TestCase):
         self.assertEqual(row["title"], "=HYPERLINK(\"https://example.com\")")
 
     def test_api_error_redacts_api_key(self):
-        class FakeHTTPError(Exception):
-            code = 403
-
-            def read(self):
-                return b'{"error":{"message":"invalid key test-secret"}}'
-
-        with patch.object(analyzer, "urlopen", side_effect=FakeHTTPError()):
+        http_error = HTTPError(
+            "https://example.test", 403, "Forbidden", None,
+            io.BytesIO(b'{"error":{"message":"invalid key test-secret"}}'),
+        )
+        with patch.object(analyzer, "urlopen", side_effect=http_error):
             with self.assertRaises(RuntimeError) as caught:
                 analyzer.api_get("videos", {}, "test-secret")
         self.assertNotIn("test-secret", str(caught.exception))
