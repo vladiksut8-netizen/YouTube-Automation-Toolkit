@@ -16,7 +16,7 @@ class CsvSafetyTests(unittest.TestCase):
                 self.assertEqual(youtube_analyzer.safe_csv_cell(value), "'" + value)
 
     def test_leading_control_characters_are_neutralized(self):
-        for value in ("\\t=1+1", "\\r=1+1", "\\n=1+1"):
+        for value in ("\t=1+1", "\r=1+1", "\n=1+1"):
             with self.subTest(value=repr(value)):
                 self.assertEqual(youtube_analyzer.safe_csv_cell(value), "'" + value)
 
