@@ -87,6 +87,32 @@ def get_video_stats(video_ids, api_key):
     return sorted(rows, key=lambda row: row["views"], reverse=True)
 
 
+CSV_FIELDS = ("title", "published_at", "views", "likes", "comments", "video_url")
+
+
+def safe_csv_cell(value):
+    """Keep untrusted text from being interpreted as a spreadsheet formula."""
+    if not isinstance(value, str):
+        return value
+
+    first_non_whitespace = value.lstrip(" \\t\\r\\n")[:1]
+    if value[:1] in ("\\t", "\\r", "\\n") or first_non_whitespace in ("=", "+", "-", "@"):
+        return "'" + value
+    return value
+
+
+def write_report(videos, output_path):
+    """Write video rows to CSV while neutralizing formula-like text cells."""
+    with open(output_path, "w", newline="", encoding="utf-8-sig") as csv_file:
+        writer = csv.DictWriter(csv_file, fieldnames=CSV_FIELDS)
+        writer.writeheader()
+        for video in videos:
+            writer.writerow({
+                field: safe_csv_cell(video.get(field, ""))
+                for field in CSV_FIELDS
+            })
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Rank a YouTube channel's recent public videos by views."
@@ -112,10 +138,7 @@ def main():
             print("No public videos were returned for this channel.")
             return 0
 
-        with open(args.output, "w", newline="", encoding="utf-8-sig") as csv_file:
-            writer = csv.DictWriter(csv_file, fieldnames=videos[0].keys())
-            writer.writeheader()
-            writer.writerows(videos)
+        write_report(videos, args.output)
 
         print(f"Channel: {channel['title']}")
         print(f"Videos analyzed: {len(videos)}")
