@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""Analyze recent public videos from a YouTube channel using the official Data API v3."""
+
+import argparse
+import csv
+import json
+import os
+import sys
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode
+from urllib.request import urlopen
+
+API_BASE = "https://www.googleapis.com/youtube/v3"
+
+
+def api_get(resource, params, api_key):
+    query = urlencode({**params, "key": api_key})
+    url = f"{API_BASE}/{resource}?{query}"
+    try:
+        with urlopen(url, timeout=20) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except HTTPError as exc:
+        details = exc.read().decode("utf-8", errors="replace")
+        raise RuntimeError(f"YouTube API error ({exc.code}): {details}") from exc
+    except URLError as exc:
+        raise RuntimeError(f"Network error: {exc.reason}") from exc
+
+
+def get_channel(channel_input, api_key):
+    params = {"part": "snippet,contentDetails"}
+    if channel_input.startswith("@"):
+        params["forHandle"] = channel_input
+    else:
+        params["id"] = channel_input
+
+    data = api_get("channels", params, api_key)
+    items = data.get("items", [])
+    if not items:
+        raise RuntimeError("Channel not found. Check the channel ID or @handle.")
+    channel = items[0]
+    return {
+        "title": channel["snippet"]["title"],
+        "uploads_playlist": channel["contentDetails"]["relatedPlaylists"]["uploads"],
+    }
+
+
+def get_recent_video_ids(playlist_id, api_key, limit):
+    data = api_get(
+        "playlistItems",
+        {
+            "part": "contentDetails",
+            "playlistId": playlist_id,
+            "maxResults": min(limit, 50),
+        },
+        api_key,
+    )
+    return [
+        item["contentDetails"]["videoId"]
+        for item in data.get("items", [])
+        if item.get("contentDetails", {}).get("videoId")
+    ]
+
+
+def get_video_stats(video_ids, api_key):
+    if not video_ids:
+        return []
+    data = api_get(
+        "videos",
+        {
+            "part": "snippet,statistics",
+            "id": ",".join(video_ids),
+        },
+        api_key,
+    )
+    rows = []
+    for video in data.get("items", []):
+        snippet = video.get("snippet", {})
+        stats = video.get("statistics", {})
+        rows.append({
+            "title": snippet.get("title", ""),
+            "published_at": snippet.get("publishedAt", ""),
+            "views": int(stats.get("viewCount", 0)),
+            "likes": int(stats.get("likeCount", 0)),
+            "comments": int(stats.get("commentCount", 0)),
+            "video_url": f"https://www.youtube.com/watch?v={video['id']}",
+        })
+    return sorted(rows, key=lambda row: row["views"], reverse=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Rank a YouTube channel's recent public videos by views."
+    )
+    parser.add_argument("channel", help="YouTube channel ID or handle, for example @Google")
+    parser.add_argument("--limit", type=int, default=50, help="Number of recent videos to inspect (1-50)")
+    parser.add_argument("--output", default="youtube_report.csv", help="CSV report filename")
+    args = parser.parse_args()
+
+    if not 1 <= args.limit <= 50:
+        parser.error("--limit must be between 1 and 50")
+
+    api_key = os.getenv("YOUTUBE_API_KEY")
+    if not api_key:
+        print("Missing YOUTUBE_API_KEY environment variable. See README.md.", file=sys.stderr)
+        return 2
+
+    try:
+        channel = get_channel(args.channel, api_key)
+        video_ids = get_recent_video_ids(channel["uploads_playlist"], api_key, args.limit)
+        videos = get_video_stats(video_ids, api_key)
+        if not videos:
+            print("No public videos were returned for this channel.")
+            return 0
+
+        with open(args.output, "w", newline="", encoding="utf-8-sig") as csv_file:
+            writer = csv.DictWriter(csv_file, fieldnames=videos[0].keys())
+            writer.writeheader()
+            writer.writerows(videos)
+
+        print(f"Channel: {channel['title']}")
+        print(f"Videos analyzed: {len(videos)}")
+        print("\nTop videos by views:")
+        for index, video in enumerate(videos[:10], start=1):
+            print(f"{index:>2}. {video['views']:>12,} views | {video['title']}")
+        print(f"\nCSV report saved to: {args.output}")
+        return 0
+    except (RuntimeError, OSError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
