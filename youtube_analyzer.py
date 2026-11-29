@@ -95,8 +95,8 @@ def safe_csv_cell(value):
     if not isinstance(value, str):
         return value
 
-    first_non_whitespace = value.lstrip(" \\t\\r\\n")[:1]
-    if value[:1] in ("\\t", "\\r", "\\n") or first_non_whitespace in ("=", "+", "-", "@"):
+    first_non_whitespace = value.lstrip(" \t\r\n")[:1]
+    if value[:1] in ("\t", "\r", "\n") or first_non_whitespace in ("=", "+", "-", "@"):
         return "'" + value
     return value
 
