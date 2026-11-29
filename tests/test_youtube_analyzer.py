@@ -1,6 +1,8 @@
 import csv
 import io
 import unittest
+import tempfile
+from pathlib import Path
 from urllib.error import HTTPError
 from unittest.mock import patch
 
@@ -79,20 +81,21 @@ class AnalyzerTests(unittest.TestCase):
 
     def test_csv_writer_uses_safe_title_without_mutating_source_row(self):
         row = {
-            "title": "=HYPERLINK(\"https://example.com\")",
+            "title": '=HYPERLINK("https://example.com")',
             "published_at": "",
             "views": 1,
             "likes": 0,
             "comments": 0,
             "video_url": "https://youtube.com/watch?v=abc",
         }
-        output = io.StringIO(newline="")
-        writer = csv.DictWriter(output, fieldnames=row.keys())
-        writer.writeheader()
-        writer.writerow({key: analyzer.spreadsheet_safe_value(value) for key, value in row.items()})
-        parsed = list(csv.DictReader(io.StringIO(output.getvalue())))
+        with tempfile.TemporaryDirectory() as directory:
+            output_path = Path(directory) / "report.csv"
+            analyzer.write_csv_report(output_path, [row])
+            with output_path.open(encoding="utf-8-sig", newline="") as csv_file:
+                parsed = list(csv.DictReader(csv_file))
+
         self.assertEqual(parsed[0]["title"], "'" + row["title"])
-        self.assertEqual(row["title"], "=HYPERLINK(\"https://example.com\")")
+        self.assertEqual(row["title"], '=HYPERLINK("https://example.com")')
 
     def test_api_error_redacts_api_key(self):
         http_error = HTTPError(
