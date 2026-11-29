@@ -12,7 +12,7 @@ Build a practical YouTube research assistant that helps creators decide what to 
 - `.gitignore`: excludes local secrets and generated reports.
 - `RESEARCH.md`: product research and proposed architecture.
 
-Important: the code has been inspected, but the analyzer has not yet been executed against the live YouTube API in the owner's local environment.
+Important: the analyzer has not yet been executed against the live YouTube API in the owner's local environment. A mocked P0 hardening change is in review on `fix/p0-analyzer-hardening`; owner-performed live verification remains required.
 
 ## Priorities
 
