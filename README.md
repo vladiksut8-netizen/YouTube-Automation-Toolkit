@@ -56,3 +56,14 @@ The report is saved as `youtube_report.csv` in the current folder. Open it with 
 - `requirements.txt` — dependencies (currently Python standard library only)
 - `.env.example` — example environment variable name; never put a real key here
 - `.gitignore` — excludes local secrets and generated reports
+
+
+## Tests
+
+Run the offline unit tests (no YouTube API key or network access required):
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+CSV text fields are protected against spreadsheet formula injection before export.
