@@ -8,6 +8,7 @@ from pathlib import Path
 from agent_hub.__main__ import main
 from agent_hub.github_issues import (
     GitHubIssueError,
+    fetch_issue_queue,
     fetch_issue_task,
     issue_to_task,
 )
@@ -239,6 +240,28 @@ class GitHubIssueIntakeTests(unittest.TestCase):
         with patch("agent_hub.github_issues.urllib.request.urlopen") as urlopen:
             with self.assertRaises(GitHubIssueError):
                 fetch_issue_task("example/project", 42, token="bad\ntoken")
+            urlopen.assert_not_called()
+
+    def test_queue_skips_pull_requests_and_returns_labeled_tasks(self):
+        import json
+
+        pull_request = {"pull_request": {"url": "https://api.github.com/..." }}
+        payload = json.dumps([VALID_ISSUE, pull_request]).encode("utf-8")
+        with patch(
+            "agent_hub.github_issues.urllib.request.urlopen",
+            return_value=FakeResponse(payload),
+        ) as urlopen:
+            tasks = fetch_issue_queue("example/project", limit=5)
+        self.assertEqual(len(tasks), 1)
+        self.assertEqual(tasks[0]["task_id"], "example/project#42")
+        request = urlopen.call_args.args[0]
+        self.assertEqual(request.get_method(), "GET")
+        self.assertIn("per_page=5", request.full_url)
+
+    def test_queue_limit_is_bounded_before_network(self):
+        with patch("agent_hub.github_issues.urllib.request.urlopen") as urlopen:
+            with self.assertRaises(GitHubIssueError):
+                fetch_issue_queue("example/project", limit=51)
             urlopen.assert_not_called()
 
     def test_http_error_does_not_expose_token(self):
