@@ -6,7 +6,6 @@ on:
       - "agent_hub/**"
       - "tests/test_agent_hub.py"
       - "examples/sample_task.json"
-      - ".github/workflows/agent-hub-tests.yml"
   push:
     branches:
       - "feat/agent-hub-offline-core"
