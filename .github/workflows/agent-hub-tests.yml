@@ -1,0 +1,38 @@
+name: Agent Hub offline tests
+
+on:
+  pull_request:
+    paths:
+      - "agent_hub/**"
+      - "tests/test_agent_hub.py"
+      - "examples/sample_task.json"
+      - ".github/workflows/agent-hub-tests.yml"
+  push:
+    branches:
+      - "feat/agent-hub-offline-core"
+
+permissions:
+  contents: read
+
+jobs:
+  offline-tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.9", "3.11", "3.13"]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Validate sample task
+        run: python -m agent_hub validate examples/sample_task.json
+      - name: Check dry-run plan
+        run: python -m agent_hub plan examples/sample_task.json
+      - name: Run offline simulation
+        run: python -m agent_hub run examples/sample_task.json --dry-run --audit /tmp/agent-hub-audit.jsonl
