@@ -163,7 +163,7 @@ VALID_ISSUE = {
     "number": 42,
     "state": "open",
     "title": "Research a competitor channel",
-    "body": "## Context\\nCompare public upload patterns.\\n\\n## Acceptance criteria\\n- Include source URLs.\\n- Separate facts from interpretation.",
+    "body": "## Context\nCompare public upload patterns.\n\n## Acceptance criteria\n- Include source URLs.\n- Separate facts from interpretation.",
     "html_url": "https://github.com/example/project/issues/42",
     "labels": [
         {"name": "agent-task"},
@@ -238,7 +238,7 @@ class GitHubIssueIntakeTests(unittest.TestCase):
     def test_invalid_token_is_rejected_before_network(self):
         with patch("agent_hub.github_issues.urllib.request.urlopen") as urlopen:
             with self.assertRaises(GitHubIssueError):
-                fetch_issue_task("example/project", 42, token="bad\\ntoken")
+                fetch_issue_task("example/project", 42, token="bad\ntoken")
             urlopen.assert_not_called()
 
     def test_http_error_does_not_expose_token(self):
