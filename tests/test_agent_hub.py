@@ -264,6 +264,26 @@ class GitHubIssueIntakeTests(unittest.TestCase):
                 fetch_issue_queue("example/project", limit=51)
             urlopen.assert_not_called()
 
+    def test_cli_fetch_issue_calls_read_only_loader(self):
+        task = {"task_id": "example/project#42", "role": "research"}
+        output = io.StringIO()
+        with patch("agent_hub.__main__.fetch_issue_task", return_value=task) as fetch:
+            with contextlib.redirect_stdout(output):
+                exit_code = main(["fetch-issue", "example/project", "42"])
+        self.assertEqual(exit_code, 0)
+        fetch.assert_called_once_with("example/project", 42)
+        self.assertEqual(json.loads(output.getvalue()), task)
+
+    def test_cli_fetch_queue_calls_bounded_loader(self):
+        tasks = [{"task_id": "example/project#42", "role": "research"}]
+        output = io.StringIO()
+        with patch("agent_hub.__main__.fetch_issue_queue", return_value=tasks) as fetch:
+            with contextlib.redirect_stdout(output):
+                exit_code = main(["fetch-queue", "example/project", "--limit", "3"])
+        self.assertEqual(exit_code, 0)
+        fetch.assert_called_once_with("example/project", 3)
+        self.assertEqual(json.loads(output.getvalue()), tasks)
+
     def test_http_error_does_not_expose_token(self):
         import urllib.error
 
