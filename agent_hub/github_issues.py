@@ -8,6 +8,7 @@ import re
 import urllib.error
 import urllib.request
 from typing import Any
+from urllib.parse import urlsplit
 
 from .core import ROLES, TaskValidationError, validate_task
 
@@ -133,8 +134,13 @@ def issue_to_task(issue: Any, repository: str) -> dict[str, Any]:
         raise GitHubIssueError("Issue title is missing.")
     if not isinstance(body, str) or len(body) > MAX_ISSUE_BODY_CHARS:
         raise GitHubIssueError("Issue body is missing or exceeds the size limit.")
-    if not isinstance(html_url, str) or not html_url.startswith(
-        "https://github.com/"
+    if not isinstance(html_url, str):
+        raise GitHubIssueError("Issue URL is missing or invalid.")
+    parsed_url = urlsplit(html_url)
+    if (
+        parsed_url.scheme != "https"
+        or parsed_url.hostname != "github.com"
+        or not parsed_url.path.startswith("/")
     ):
         raise GitHubIssueError("Issue URL is missing or invalid.")
 
@@ -171,8 +177,16 @@ def fetch_issue_task(
         raise GitHubIssueError("Issue number must be a positive integer.")
 
     credential = token if token is not None else os.environ.get("GITHUB_TOKEN")
-    if credential is not None and not isinstance(credential, str):
-        raise GitHubIssueError("GitHub token must be text.")
+    if credential is not None:
+        if not isinstance(credential, str):
+            raise GitHubIssueError("GitHub token must be text.")
+        if (
+            not credential.strip()
+            or len(credential) > 512
+            or "\\r" in credential
+            or "\\n" in credential
+        ):
+            raise GitHubIssueError("GitHub token has an invalid format.")
 
     url = f"https://api.github.com/repos/{repository}/issues/{issue_number}"
     issue = _request_json(url, credential or None)
