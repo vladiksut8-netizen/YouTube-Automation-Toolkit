@@ -89,7 +89,8 @@ def load_task(path: str | Path) -> dict[str, Any]:
     """Load and validate a bounded UTF-8 JSON task file."""
     task_path = Path(path)
     try:
-        raw = task_path.read_bytes()
+        with task_path.open("rb") as handle:
+            raw = handle.read(MAX_TASK_BYTES + 1)
     except OSError as exc:
         raise TaskValidationError(f"Cannot read task file: {exc}") from exc
 
