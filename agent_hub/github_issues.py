@@ -213,8 +213,8 @@ def fetch_issue_queue(
         if (
             not credential.strip()
             or len(credential) > 512
-            or "\\r" in credential
-            or "\\n" in credential
+            or "\r" in credential
+            or "\n" in credential
         ):
             raise GitHubIssueError("GitHub token has an invalid format.")
 
