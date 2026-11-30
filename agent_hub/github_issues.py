@@ -194,3 +194,41 @@ def fetch_issue_task(
     url = f"https://api.github.com/repos/{repository}/issues/{issue_number}"
     issue = _request_json(url, credential or None)
     return issue_to_task(issue, repository)
+
+
+def fetch_issue_queue(
+    repository: str,
+    limit: int = 10,
+    token: str | None = None,
+) -> list[dict[str, Any]]:
+    """Fetch a bounded list of open Agent Hub tasks (read-only GET)."""
+    repository = _validate_repository(repository)
+    if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 50:
+        raise GitHubIssueError("Queue limit must be an integer from 1 to 50.")
+
+    credential = token if token is not None else os.environ.get("GITHUB_TOKEN")
+    if credential is not None:
+        if not isinstance(credential, str):
+            raise GitHubIssueError("GitHub token must be text.")
+        if (
+            not credential.strip()
+            or len(credential) > 512
+            or "\\r" in credential
+            or "\\n" in credential
+        ):
+            raise GitHubIssueError("GitHub token has an invalid format.")
+
+    url = (
+        f"https://api.github.com/repos/{repository}/issues"
+        f"?state=open&labels=agent-task&per_page={limit}"
+    )
+    issues = _request_json(url, credential or None)
+    if not isinstance(issues, list):
+        raise GitHubIssueError("GitHub issue queue response must be a JSON array.")
+
+    tasks = []
+    for issue in issues:
+        if isinstance(issue, dict) and "pull_request" in issue:
+            continue
+        tasks.append(issue_to_task(issue, repository))
+    return tasks
