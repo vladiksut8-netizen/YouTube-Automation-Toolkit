@@ -84,8 +84,6 @@ def main(argv: list[str] | None = None) -> int:
             output = fetch_issue_task(args.repository, args.issue_number)
         elif args.command == "fetch-queue":
             output = fetch_issue_queue(args.repository, args.limit)
-        elif args.command == "fetch-queue":
-            output = fetch_issue_queue(args.repository, args.limit)
         else:
             task = load_task(args.task_file)
             if args.command == "validate":
