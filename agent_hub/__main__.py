@@ -19,12 +19,13 @@ from .github_issues import (
     fetch_issue_queue,
     fetch_issue_task,
 )
+from .ollama_adapter import OllamaAdapter, OllamaError
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="agent-hub",
-        description="Local-first AI Agent Hub (dry-run foundation only).",
+        description="Local-first AI Agent Hub with explicit dry-run and local-model modes.",
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
@@ -34,10 +35,21 @@ def build_parser() -> argparse.ArgumentParser:
 
     run = subparsers.add_parser("run")
     run.add_argument("task_file", type=Path)
-    run.add_argument(
+    mode = run.add_mutually_exclusive_group(required=True)
+    mode.add_argument(
         "--dry-run",
         action="store_true",
-        help="Required safety flag; no provider calls are implemented.",
+        help="Simulate routing locally; no network or model calls.",
+    )
+    mode.add_argument(
+        "--ollama",
+        action="store_true",
+        help="Send the task to a model already running in local Ollama.",
+    )
+    run.add_argument(
+        "--model",
+        default="qwen3.5:4b",
+        help="Local Ollama model name (used only with --ollama).",
     )
     run.add_argument(
         "--audit",
@@ -67,9 +79,6 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
-    if args.command == "run" and not args.dry_run:
-        parser.error("run currently supports only --dry-run.")
-
     try:
         if args.command == "fetch-issue":
             output = fetch_issue_task(args.repository, args.issue_number)
@@ -85,13 +94,16 @@ def main(argv: list[str] | None = None) -> int:
                 }
             elif args.command == "plan":
                 output = plan_task(task)
-            else:
+            elif args.command == "run" and args.dry_run:
                 output = run_dry_run(task)
+                append_audit(args.audit, output)
+            else:
+                output = OllamaAdapter(args.model).run(task)
                 append_audit(args.audit, output)
 
         print(json.dumps(output, ensure_ascii=False, indent=2))
         return 0
-    except (TaskValidationError, GitHubIssueError) as exc:
+    except (TaskValidationError, GitHubIssueError, OllamaError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2
     except OSError as exc:

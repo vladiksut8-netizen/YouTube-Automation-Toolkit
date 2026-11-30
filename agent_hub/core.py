@@ -150,8 +150,8 @@ def append_audit(path: str | Path, result: Mapping[str, Any]) -> None:
         "task_id": result["task_id"],
         "role": result["role"],
         "status": result["status"],
-        "mode": "dry-run",
-        "provider": None,
+        "mode": "local-model" if result.get("provider") else "dry-run",
+        "provider": result.get("provider"),
     }
     audit_path = Path(path)
     audit_path.parent.mkdir(parents=True, exist_ok=True)
