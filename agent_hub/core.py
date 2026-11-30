@@ -115,8 +115,8 @@ def plan_task(task: Mapping[str, Any]) -> dict[str, Any]:
         "role": validated["role"],
         "objective": validated["objective"],
         "acceptance_criteria_count": len(validated["acceptance_criteria"]),
-        "mode": "dry-run",
-        "provider": None,
+        "mode": "local-model" if result.get("provider") else "dry-run",
+        "provider": result.get("provider"),
         "action": "simulate_handoff_only",
     }
 
