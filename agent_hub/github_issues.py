@@ -25,6 +25,9 @@ class GitHubIssueError(ValueError):
 def _validate_repository(repository: str) -> str:
     if not isinstance(repository, str) or not REPOSITORY_RE.fullmatch(repository):
         raise GitHubIssueError("Repository must use the owner/name format.")
+    owner, name = repository.split("/", 1)
+    if owner in {".", ".."} or name in {".", ".."}:
+        raise GitHubIssueError("Repository path segments cannot be '.' or '..'.")
     return repository
 
 
