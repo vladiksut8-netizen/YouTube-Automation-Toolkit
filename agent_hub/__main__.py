@@ -14,7 +14,11 @@ from .core import (
     plan_task,
     run_dry_run,
 )
-from .github_issues import GitHubIssueError, fetch_issue_task
+from .github_issues import (
+    GitHubIssueError,
+    fetch_issue_queue,
+    fetch_issue_task,
+)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -49,6 +53,13 @@ def build_parser() -> argparse.ArgumentParser:
     fetch_issue.add_argument("repository", help="GitHub owner/name repository.")
     fetch_issue.add_argument("issue_number", type=int)
 
+    fetch_queue = subparsers.add_parser(
+        "fetch-queue",
+        help="Read a bounded queue of open GitHub Agent Hub tasks (GET only).",
+    )
+    fetch_queue.add_argument("repository", help="GitHub owner/name repository.")
+    fetch_queue.add_argument("--limit", type=int, default=10)
+
     return parser
 
 
@@ -62,6 +73,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "fetch-issue":
             output = fetch_issue_task(args.repository, args.issue_number)
+        elif args.command == "fetch-queue":
+            output = fetch_issue_queue(args.repository, args.limit)
         else:
             task = load_task(args.task_file)
             if args.command == "validate":
