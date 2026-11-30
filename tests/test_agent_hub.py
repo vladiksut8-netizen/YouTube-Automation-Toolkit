@@ -57,6 +57,21 @@ class AgentHubCoreTests(unittest.TestCase):
         with self.assertRaises(TaskValidationError):
             validate_task(task)
 
+    def test_non_string_constraint_is_rejected(self):
+        task = dict(VALID_TASK, constraints=["valid", 123])
+        with self.assertRaises(TaskValidationError):
+            validate_task(task)
+
+    def test_malformed_source_urls_are_rejected(self):
+        task = dict(VALID_TASK, source_urls="https://example.com")
+        with self.assertRaises(TaskValidationError):
+            validate_task(task)
+
+    def test_non_string_repository_is_rejected(self):
+        task = dict(VALID_TASK, repository={"name": "repo"})
+        with self.assertRaises(TaskValidationError):
+            validate_task(task)
+
     def test_load_task_rejects_invalid_json(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "task.json"
