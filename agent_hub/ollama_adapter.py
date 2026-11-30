@@ -32,6 +32,11 @@ class OllamaError(RuntimeError):
     """Raised when the local Ollama service cannot produce a valid task result."""
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, request, response, code, message, headers, new_url):
+        return None
+
+
 def validate_result(result: Any, task: Mapping[str, Any], model: str) -> dict[str, Any]:
     if not isinstance(result, dict):
         raise OllamaError("Local model response must be a JSON object.")
@@ -45,7 +50,9 @@ def validate_result(result: Any, task: Mapping[str, Any], model: str) -> dict[st
     if result["task_id"] != task["task_id"] or result["role"] != task["role"]:
         raise OllamaError("Local model response does not match the assigned task.")
 
-    if result["status"] not in {"completed", "blocked", "failed"}:
+    if not isinstance(result["status"], str) or result["status"] not in {
+        "completed", "blocked", "failed"
+    }:
         raise OllamaError("Local model returned an unsupported status.")
 
     if not isinstance(result["summary"], str) or not result["summary"].strip():
@@ -124,7 +131,8 @@ class OllamaAdapter:
         )
 
         try:
-            with urllib.request.urlopen(request, timeout=self.timeout) as response:
+            opener = urllib.request.build_opener(_NoRedirect())
+            with opener.open(request, timeout=self.timeout) as response:
                 raw = response.read(MAX_RESPONSE_BYTES + 1)
         except urllib.error.HTTPError as exc:
             raise OllamaError(f"Local Ollama returned HTTP {exc.code}.") from None
