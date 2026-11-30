@@ -207,6 +207,14 @@ class GitHubIssueIntakeTests(unittest.TestCase):
         with self.assertRaises(GitHubIssueError):
             issue_to_task(issue, "example/project")
 
+    def test_issue_url_must_use_exact_github_host(self):
+        issue = dict(
+            VALID_ISSUE,
+            html_url="https://github.com.attacker.invalid/example/project/issues/42",
+        )
+        with self.assertRaises(GitHubIssueError):
+            issue_to_task(issue, "example/project")
+
     def test_invalid_repository_is_rejected_before_network(self):
         with patch("agent_hub.github_issues.urllib.request.urlopen") as urlopen:
             with self.assertRaises(GitHubIssueError):
@@ -226,6 +234,12 @@ class GitHubIssueIntakeTests(unittest.TestCase):
         self.assertEqual(request.get_method(), "GET")
         self.assertEqual(request.get_header("Authorization"), "Bearer test-token")
         self.assertEqual(task["task_id"], "example/project#42")
+
+    def test_invalid_token_is_rejected_before_network(self):
+        with patch("agent_hub.github_issues.urllib.request.urlopen") as urlopen:
+            with self.assertRaises(GitHubIssueError):
+                fetch_issue_task("example/project", 42, token="bad\\ntoken")
+            urlopen.assert_not_called()
 
     def test_http_error_does_not_expose_token(self):
         import urllib.error
