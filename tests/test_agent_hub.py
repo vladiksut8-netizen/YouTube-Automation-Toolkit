@@ -313,6 +313,7 @@ OLLAMA_RESULT = {
     "tests_run": [],
     "limitations": ["No external research was performed."],
     "follow_up": [],
+    "provider": "ollama:qwen3.5:4b",
 }
 
 
