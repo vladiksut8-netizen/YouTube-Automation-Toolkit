@@ -1,0 +1,14 @@
+{
+  "task_id": "demo-001",
+  "role": "research",
+  "objective": "Prepare a short evidence-based research brief.",
+  "context": "This is a local example task for testing the Agent Hub.",
+  "constraints": [
+    "Use only explicitly approved sources.",
+    "Do not execute commands or change repository files."
+  ],
+  "acceptance_criteria": [
+    "List the sources inspected.",
+    "Separate verified facts from interpretations."
+  ]
+}
