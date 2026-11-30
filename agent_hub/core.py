@@ -115,8 +115,8 @@ def plan_task(task: Mapping[str, Any]) -> dict[str, Any]:
         "role": validated["role"],
         "objective": validated["objective"],
         "acceptance_criteria_count": len(validated["acceptance_criteria"]),
-        "mode": "local-model" if result.get("provider") else "dry-run",
-        "provider": result.get("provider"),
+        "mode": "dry-run",
+        "provider": None,
         "action": "simulate_handoff_only",
     }
 
@@ -150,8 +150,8 @@ def append_audit(path: str | Path, result: Mapping[str, Any]) -> None:
         "task_id": result["task_id"],
         "role": result["role"],
         "status": result["status"],
-        "mode": "dry-run",
-        "provider": None,
+        "mode": "local-model" if result.get("provider") else "dry-run",
+        "provider": result.get("provider"),
     }
     audit_path = Path(path)
     audit_path.parent.mkdir(parents=True, exist_ok=True)
