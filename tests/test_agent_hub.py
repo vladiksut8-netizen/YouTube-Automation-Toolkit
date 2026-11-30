@@ -1,8 +1,11 @@
+import contextlib
+import io
 import json
 import tempfile
 import unittest
 from pathlib import Path
 
+from agent_hub.__main__ import main
 from agent_hub.core import (
     TaskValidationError,
     append_audit,
@@ -33,6 +36,10 @@ class AgentHubCoreTests(unittest.TestCase):
         task = dict(VALID_TASK, role="unlisted")
         with self.assertRaises(TaskValidationError):
             validate_task(task)
+
+    def test_non_object_task_is_rejected(self):
+        with self.assertRaises(TaskValidationError):
+            validate_task(["not", "an", "object"])
 
     def test_missing_field_is_rejected(self):
         task = dict(VALID_TASK)
@@ -81,6 +88,40 @@ class AgentHubCoreTests(unittest.TestCase):
         self.assertEqual(event["task_id"], "test-001")
         self.assertNotIn("do-not-log", line)
         self.assertNotIn("objective", event)
+
+    def test_cli_validate_command(self):
+        with tempfile.TemporaryDirectory() as directory:
+            task_path = Path(directory) / "task.json"
+            task_path.write_text(json.dumps(VALID_TASK), encoding="utf-8")
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                exit_code = main(["validate", str(task_path)])
+        self.assertEqual(exit_code, 0)
+        self.assertTrue(json.loads(output.getvalue())["valid"])
+
+    def test_cli_run_requires_explicit_dry_run(self):
+        with tempfile.TemporaryDirectory() as directory:
+            task_path = Path(directory) / "task.json"
+            task_path.write_text(json.dumps(VALID_TASK), encoding="utf-8")
+            with self.assertRaises(SystemExit) as raised:
+                main(["run", str(task_path)])
+        self.assertEqual(raised.exception.code, 2)
+
+    def test_cli_dry_run_writes_audit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            task_path = Path(directory) / "task.json"
+            audit_path = Path(directory) / "audit.jsonl"
+            task_path.write_text(json.dumps(VALID_TASK), encoding="utf-8")
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                exit_code = main([
+                    "run", str(task_path), "--dry-run", "--audit", str(audit_path)
+                ])
+            self.assertEqual(exit_code, 0)
+            self.assertTrue(audit_path.exists())
+            event = json.loads(audit_path.read_text(encoding="utf-8").strip())
+            self.assertEqual(event["mode"], "dry-run")
+            self.assertIsNone(event["provider"])
 
 
 if __name__ == "__main__":
