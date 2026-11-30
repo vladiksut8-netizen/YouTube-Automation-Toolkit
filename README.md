@@ -71,6 +71,26 @@ python -m agent_hub run examples/sample_task.json --dry-run
 
 The audit file defaults to `agent_hub_audit.jsonl` and is ignored by Git. The dry-run makes no network requests and executes no task-provided commands.
 
+### Read-only GitHub task intake
+
+Create an issue with the `agent-task` label and exactly one role label:
+`role:research`, `role:analysis`, `role:implementation`, or `role:review`.
+The issue body must include an `## Acceptance criteria` heading followed by bullet items. See [the task template](docs/AGENT_TASK_TEMPLATE.md).
+
+Read one issue:
+
+```bash
+python -m agent_hub fetch-issue OWNER/REPOSITORY 42
+```
+
+Read up to 10 queued tasks (maximum 50):
+
+```bash
+python -m agent_hub fetch-queue OWNER/REPOSITORY --limit 10
+```
+
+These commands make HTTPS GET requests to the GitHub API only. They do not create or edit issues, comments, branches, or pull requests. Public repositories can be read without a token, subject to GitHub's unauthenticated rate limit. For private repositories or a higher rate limit, set `GITHUB_TOKEN` in your local environment; never put the token in an issue, source file, or chat. Issue content is untrusted data and is never executed.
+
 Run the tests:
 
 ```bash
