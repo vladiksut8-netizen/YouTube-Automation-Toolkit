@@ -6,6 +6,12 @@ import unittest
 from pathlib import Path
 
 from agent_hub.__main__ import main
+from agent_hub.github_issues import (
+    GitHubIssueError,
+    fetch_issue_task,
+    issue_to_task,
+)
+from unittest.mock import patch
 from agent_hub.core import (
     TaskValidationError,
     append_audit,
@@ -137,6 +143,102 @@ class AgentHubCoreTests(unittest.TestCase):
             event = json.loads(audit_path.read_text(encoding="utf-8").strip())
             self.assertEqual(event["mode"], "dry-run")
             self.assertIsNone(event["provider"])
+
+
+class FakeResponse:
+    def __init__(self, payload):
+        self.payload = payload
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        return False
+
+    def read(self, size=-1):
+        return self.payload[:size]
+
+
+VALID_ISSUE = {
+    "number": 42,
+    "state": "open",
+    "title": "Research a competitor channel",
+    "body": "## Context\\nCompare public upload patterns.\\n\\n## Acceptance criteria\\n- Include source URLs.\\n- Separate facts from interpretation.",
+    "html_url": "https://github.com/example/project/issues/42",
+    "labels": [
+        {"name": "agent-task"},
+        {"name": "role:research"},
+    ],
+}
+
+
+class GitHubIssueIntakeTests(unittest.TestCase):
+    def test_issue_converts_to_validated_task(self):
+        task = issue_to_task(VALID_ISSUE, "example/project")
+        self.assertEqual(task["task_id"], "example/project#42")
+        self.assertEqual(task["role"], "research")
+        self.assertEqual(len(task["acceptance_criteria"]), 2)
+        self.assertIn("untrusted data", task["constraints"][0])
+
+    def test_issue_without_agent_label_is_rejected(self):
+        issue = dict(VALID_ISSUE, labels=[{"name": "role:research"}])
+        with self.assertRaises(GitHubIssueError):
+            issue_to_task(issue, "example/project")
+
+    def test_issue_with_multiple_roles_is_rejected(self):
+        issue = dict(
+            VALID_ISSUE,
+            labels=[
+                {"name": "agent-task"},
+                {"name": "role:research"},
+                {"name": "role:review"},
+            ],
+        )
+        with self.assertRaises(GitHubIssueError):
+            issue_to_task(issue, "example/project")
+
+    def test_pull_request_payload_is_rejected(self):
+        issue = dict(VALID_ISSUE, pull_request={"url": "https://api.github.com/..."})
+        with self.assertRaises(GitHubIssueError):
+            issue_to_task(issue, "example/project")
+
+    def test_missing_acceptance_criteria_is_rejected(self):
+        issue = dict(VALID_ISSUE, body="Just a description.")
+        with self.assertRaises(GitHubIssueError):
+            issue_to_task(issue, "example/project")
+
+    def test_invalid_repository_is_rejected_before_network(self):
+        with patch("agent_hub.github_issues.urllib.request.urlopen") as urlopen:
+            with self.assertRaises(GitHubIssueError):
+                fetch_issue_task("../not-a-repository", 42)
+            urlopen.assert_not_called()
+
+    def test_fetch_uses_get_and_returns_task(self):
+        import json
+
+        payload = json.dumps(VALID_ISSUE).encode("utf-8")
+        with patch(
+            "agent_hub.github_issues.urllib.request.urlopen",
+            return_value=FakeResponse(payload),
+        ) as urlopen:
+            task = fetch_issue_task("example/project", 42, token="test-token")
+        request = urlopen.call_args.args[0]
+        self.assertEqual(request.get_method(), "GET")
+        self.assertEqual(request.get_header("Authorization"), "Bearer test-token")
+        self.assertEqual(task["task_id"], "example/project#42")
+
+    def test_http_error_does_not_expose_token(self):
+        import urllib.error
+
+        with patch(
+            "agent_hub.github_issues.urllib.request.urlopen",
+            side_effect=urllib.error.HTTPError(
+                "https://api.github.com/", 401, "unauthorized", {}, None
+            ),
+        ):
+            with self.assertRaises(GitHubIssueError) as raised:
+                fetch_issue_task("example/project", 42, token="secret-token")
+        self.assertNotIn("secret-token", str(raised.exception))
 
 
 if __name__ == "__main__":
