@@ -2,6 +2,7 @@ import csv
 import io
 import unittest
 import tempfile
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from urllib.error import HTTPError
 from unittest.mock import patch
@@ -37,6 +38,42 @@ class AnalyzerTests(unittest.TestCase):
         with patch.object(analyzer, "api_get") as api:
             self.assertEqual(analyzer.get_video_stats([], "test-key"), [])
         api.assert_not_called()
+
+    def test_get_recent_video_ids_returns_empty_for_channel_without_uploads(self):
+        with patch.object(analyzer, "api_get", return_value={"items": []}):
+            self.assertEqual(
+                analyzer.get_recent_video_ids("empty-uploads", "test-key", 10),
+                [],
+            )
+
+    def test_main_handles_empty_channel_without_creating_csv(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output_path = Path(directory) / "empty.csv"
+            with (
+                patch("sys.argv", ["youtube_analyzer.py", "@empty", "--output", str(output_path)]),
+                patch.dict("os.environ", {"YOUTUBE_API_KEY": "test-key"}),
+                patch.object(
+                    analyzer,
+                    "get_channel",
+                    return_value={"title": "Empty channel", "uploads_playlist": "empty-uploads"},
+                ),
+                patch.object(analyzer, "get_recent_video_ids", return_value=[]),
+                redirect_stdout(io.StringIO()),
+            ):
+                self.assertEqual(analyzer.main(), 0)
+
+            self.assertFalse(output_path.exists())
+
+    def test_main_rejects_empty_channel_and_invalid_limit(self):
+        for argv in (
+            ["youtube_analyzer.py", "   "],
+            ["youtube_analyzer.py", "@example", "--limit", "51"],
+        ):
+            with self.subTest(argv=argv):
+                with patch("sys.argv", argv), redirect_stderr(io.StringIO()):
+                    with self.assertRaises(SystemExit) as caught:
+                        analyzer.main()
+                self.assertEqual(caught.exception.code, 2)
 
     def test_get_recent_video_ids_ignores_missing_ids(self):
         payload = {
@@ -96,6 +133,19 @@ class AnalyzerTests(unittest.TestCase):
 
         self.assertEqual(parsed[0]["title"], "'" + row["title"])
         self.assertEqual(row["title"], '=HYPERLINK("https://example.com")')
+
+    def test_csv_writer_preserves_descending_view_order(self):
+        rows = [
+            {"title": "Most viewed", "views": 100, "likes": 10, "comments": 2, "published_at": "", "video_url": "https://youtube.com/watch?v=top"},
+            {"title": "Least viewed", "views": 1, "likes": 0, "comments": 0, "published_at": "", "video_url": "https://youtube.com/watch?v=low"},
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            output_path = Path(directory) / "ordered.csv"
+            analyzer.write_csv_report(output_path, rows)
+            with output_path.open(encoding="utf-8-sig", newline="") as csv_file:
+                parsed = list(csv.DictReader(csv_file))
+
+        self.assertEqual([row["title"] for row in parsed], ["Most viewed", "Least viewed"])
 
     def test_api_error_redacts_api_key(self):
         http_error = HTTPError(
