@@ -14,6 +14,7 @@ from .core import (
     plan_task,
     run_dry_run,
 )
+from .github_issues import GitHubIssueError, fetch_issue_task
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -40,6 +41,14 @@ def build_parser() -> argparse.ArgumentParser:
         default=Path("agent_hub_audit.jsonl"),
         help="Local JSONL audit file (stores metadata only).",
     )
+
+    fetch_issue = subparsers.add_parser(
+        "fetch-issue",
+        help="Read one explicitly labeled GitHub issue as a task (GET only).",
+    )
+    fetch_issue.add_argument("repository", help="GitHub owner/name repository.")
+    fetch_issue.add_argument("issue_number", type=int)
+
     return parser
 
 
@@ -51,17 +60,25 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("run currently supports only --dry-run.")
 
     try:
-        task = load_task(args.task_file)
-        if args.command == "validate":
-            output = {"valid": True, "task_id": task["task_id"], "role": task["role"]}
-        elif args.command == "plan":
-            output = plan_task(task)
+        if args.command == "fetch-issue":
+            output = fetch_issue_task(args.repository, args.issue_number)
         else:
-            output = run_dry_run(task)
-            append_audit(args.audit, output)
+            task = load_task(args.task_file)
+            if args.command == "validate":
+                output = {
+                    "valid": True,
+                    "task_id": task["task_id"],
+                    "role": task["role"],
+                }
+            elif args.command == "plan":
+                output = plan_task(task)
+            else:
+                output = run_dry_run(task)
+                append_audit(args.audit, output)
+
         print(json.dumps(output, ensure_ascii=False, indent=2))
         return 0
-    except TaskValidationError as exc:
+    except (TaskValidationError, GitHubIssueError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2
     except OSError as exc:
