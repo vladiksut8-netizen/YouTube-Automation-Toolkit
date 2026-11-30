@@ -12,6 +12,11 @@ from agent_hub.github_issues import (
     fetch_issue_task,
     issue_to_task,
 )
+from agent_hub.ollama_adapter import (
+    LOCAL_CHAT_URL,
+    OllamaAdapter,
+    OllamaError,
+)
 from unittest.mock import patch
 from agent_hub.core import (
     TaskValidationError,
@@ -296,6 +301,88 @@ class GitHubIssueIntakeTests(unittest.TestCase):
             with self.assertRaises(GitHubIssueError) as raised:
                 fetch_issue_task("example/project", 42, token="secret-token")
         self.assertNotIn("secret-token", str(raised.exception))
+
+
+OLLAMA_RESULT = {
+    "task_id": "test-001",
+    "role": "research",
+    "status": "completed",
+    "summary": "Completed a bounded local test task.",
+    "evidence": ["Only the supplied task context was used."],
+    "proposed_changes": [],
+    "tests_run": [],
+    "limitations": ["No external research was performed."],
+    "follow_up": [],
+}
+
+
+class FakeOpener:
+    def __init__(self, response):
+        self.response = response
+        self.request = None
+        self.timeout = None
+
+    def open(self, request, timeout=None):
+        self.request = request
+        self.timeout = timeout
+        return self.response
+
+
+class OllamaAdapterTests(unittest.TestCase):
+    def test_local_adapter_posts_only_to_loopback_and_validates_result(self):
+        import json
+
+        envelope = {"message": {"content": json.dumps(OLLAMA_RESULT)}}
+        response = FakeResponse(json.dumps(envelope).encode("utf-8"))
+        opener = FakeOpener(response)
+        with patch(
+            "agent_hub.ollama_adapter.urllib.request.build_opener",
+            return_value=opener,
+        ):
+            result = OllamaAdapter("qwen3.5:4b").run(VALID_TASK)
+
+        self.assertEqual(opener.request.full_url, LOCAL_CHAT_URL)
+        self.assertEqual(opener.request.get_method(), "POST")
+        self.assertEqual(opener.timeout, 120)
+        request_body = json.loads(opener.request.data.decode("utf-8"))
+        self.assertEqual(request_body["model"], "qwen3.5:4b")
+        self.assertEqual(request_body["format"], "json")
+        self.assertFalse(request_body["stream"])
+        self.assertNotIn("tools", request_body)
+        self.assertEqual(result["provider"], "ollama:qwen3.5:4b")
+        self.assertEqual(result["status"], "completed")
+
+    def test_invalid_model_name_is_rejected(self):
+        with self.assertRaises(OllamaError):
+            OllamaAdapter("../remote-host/model")
+
+    def test_model_result_cannot_change_assigned_task_identity(self):
+        altered = dict(OLLAMA_RESULT, task_id="other-task")
+        with self.assertRaises(OllamaError):
+            from agent_hub.ollama_adapter import validate_result
+            validate_result(altered, VALID_TASK, "qwen3.5:4b")
+
+    def test_unhashable_status_is_rejected_cleanly(self):
+        altered = dict(OLLAMA_RESULT, status=["completed"])
+        with self.assertRaises(OllamaError):
+            from agent_hub.ollama_adapter import validate_result
+            validate_result(altered, VALID_TASK, "qwen3.5:4b")
+
+    def test_cli_ollama_requires_explicit_mode_and_uses_adapter(self):
+        task = {"task_id": "test-001", "role": "research"}
+        output = io.StringIO()
+        with tempfile.TemporaryDirectory() as directory:
+            task_path = Path(directory) / "task.json"
+            task_path.write_text(json.dumps(VALID_TASK), encoding="utf-8")
+            with patch("agent_hub.__main__.OllamaAdapter") as adapter_class:
+                adapter_class.return_value.run.return_value = OLLAMA_RESULT
+                with contextlib.redirect_stdout(output):
+                    exit_code = main([
+                        "run", str(task_path), "--ollama", "--model", "qwen3.5:4b"
+                    ])
+        self.assertEqual(exit_code, 0)
+        adapter_class.assert_called_once_with("qwen3.5:4b")
+        self.assertEqual(json.loads(output.getvalue()), OLLAMA_RESULT)
 
 
 if __name__ == "__main__":
