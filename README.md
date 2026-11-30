@@ -50,9 +50,41 @@ The report is saved as `youtube_report.csv` in the current folder. Open it with 
 - The API has quota limits.
 - The tool only reads data; it does not upload, edit, or delete videos.
 
+## AI Agent Hub (offline dry-run prototype)
+
+The initial Agent Hub is a local-only prototype. It validates a task file, routes it to a named role, and simulates a handoff. **It does not call Claude, Qwen, Grok, DeepSeek, Freebuff, or any other external model.**
+
+No third-party packages are required.
+
+Validate and inspect the sample task:
+
+```bash
+python -m agent_hub validate examples/sample_task.json
+python -m agent_hub plan examples/sample_task.json
+```
+
+Run the local simulation and write metadata-only audit entries:
+
+```bash
+python -m agent_hub run examples/sample_task.json --dry-run
+```
+
+The audit file defaults to `agent_hub_audit.jsonl` and is ignored by Git. The dry-run makes no network requests and executes no task-provided commands.
+
+Run the tests:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+Provider integrations, GitHub issue intake, background execution, and automatic repository writes are not part of this prototype.
+
 ## Project structure
 
-- `youtube_analyzer.py` — first tool
+- `youtube_analyzer.py` — YouTube channel analyzer
+- `agent_hub/` — local Agent Hub dry-run foundation
+- `examples/sample_task.json` — example task input
+- `tests/` — standard-library tests
 - `requirements.txt` — dependencies (currently Python standard library only)
 - `.env.example` — example environment variable name; never put a real key here
 - `.gitignore` — excludes local secrets and generated reports
