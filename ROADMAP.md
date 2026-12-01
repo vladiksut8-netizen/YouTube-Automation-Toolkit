@@ -18,7 +18,7 @@ Important: the analyzer has not yet been executed against the live YouTube API i
 ## Priorities
 
 ### P0-A — Agent Hub offline foundation
-Status: the offline core is implemented in PR #9; CI passed on Python 3.9, 3.11, and 3.13. PRs #8–#11 remain Draft and require review; local computer verification is still pending.
+Status: the offline core is implemented in PR #9; CI passed on Python 3.9, 3.11, and 3.13. PRs #8–#12 remain Draft and require review; local computer verification is still pending.
 - Validate bounded task JSON.
 - Route tasks deterministically to research, analysis, implementation, or review roles.
 - Simulate handoffs locally without network access or provider credentials.
@@ -43,7 +43,7 @@ Status: implemented in PR #10; CI passed on Python 3.9, 3.11, and 3.13. The inte
 - Do not automatically post comments, create branches, or merge changes.
 
 ### P2 — First local model worker (Qwen via Ollama)
-Status: optional local adapter implemented in PR #11; CI passed on Python 3.9, 3.11, and 3.13. The owner's Ollama/model installation and local smoke test are still pending.
+Status: optional local adapter introduced in PR #11; PR #12 adds proxy-free loopback enforcement and a regression test. PR #12 CI passed on Python 3.9, 3.11, and 3.13. The owner's Ollama/model installation and local smoke test are still pending.
 - Keep invocation explicit with `--ollama`; `--dry-run` remains a separate mode.
 - Restrict requests to loopback, disable environment proxies and redirects, and never execute model output.
 - Treat all model results as untrusted proposals; verify evidence and tests independently.
