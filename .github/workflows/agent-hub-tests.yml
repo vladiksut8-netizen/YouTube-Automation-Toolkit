@@ -5,6 +5,7 @@ on:
     paths:
       - "agent_hub/**"
       - "tests/test_agent_hub.py"
+      - ".github/workflows/agent-hub-tests.yml"
       - "examples/sample_task.json"
   push:
     branches:
