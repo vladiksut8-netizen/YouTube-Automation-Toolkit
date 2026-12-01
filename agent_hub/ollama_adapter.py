@@ -131,7 +131,10 @@ class OllamaAdapter:
         )
 
         try:
-            opener = urllib.request.build_opener(_NoRedirect())
+            opener = urllib.request.build_opener(
+                urllib.request.ProxyHandler({}),
+                _NoRedirect(),
+            )
             with opener.open(request, timeout=self.timeout) as response:
                 raw = response.read(MAX_RESPONSE_BYTES + 1)
         except urllib.error.HTTPError as exc:
