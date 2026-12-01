@@ -1,6 +1,6 @@
 # AI Agent Hub — Dry-Run MVP Design
 
-Status: proposed implementation plan. This document does not connect external model providers or enable autonomous actions.
+Status: design record for Milestone A (offline dry-run foundation). The Milestone A implementation is in PR #9; PR #10 adds read-only GitHub issue intake, and PR #11 adds an optional local Ollama adapter. This document describes the original dry-run milestone, not the complete current Hub capability.
 
 ## 1. Product decision
 
@@ -20,7 +20,7 @@ The Hub is the coordinator. Agents are workers that receive bounded tasks and re
 - A structured result format and append-only JSONL audit log.
 - Offline fixtures and automated tests.
 
-### Explicitly excluded
+### Explicitly excluded from Milestone A
 
 - No calls to Claude, Qwen, Grok, DeepSeek, Freebuff, or any other provider.
 - No browser automation of consumer chat products.
@@ -111,9 +111,11 @@ The exact module and packaging layout can be finalized during implementation. Do
 - Treat issue text and comments as untrusted task content.
 - Do not post comments or create branches automatically in this milestone.
 
-### Milestone C — First provider adapter
+### Milestone C — Optional local worker and later hosted providers
 
-Only after the owner explicitly selects a provider and confirms access, verify its official API documentation, pricing/free quota, rate limits, data handling, and key-storage approach. Keep the adapter disabled unless explicitly configured. Chat subscriptions must not be assumed to include API access.
+An optional local Ollama adapter is implemented separately in PR #11. It must remain explicit (`--ollama`), use loopback only, disable environment proxies and redirects, and never execute model output. It is not operationally verified until the owner installs Ollama and the selected model and completes a local smoke test.
+
+Any hosted provider is a separate later integration. Only after the owner explicitly selects and approves that provider, verify its official API documentation, pricing/free quota, rate limits, data handling, and key-storage approach. Keep hosted-provider calls disabled unless explicitly configured. A chat subscription must not be assumed to include API access.
 
 Start with one provider and one narrow role. Enforce call, token, runtime, retry, and spend limits wherever the provider exposes the required metadata. A zero-spend configuration must remain possible.
 
@@ -149,4 +151,4 @@ The Hub's offline foundation can be developed independently. The YouTube Analyze
 
 ## 10. Current limitations
 
-This design is not evidence that any external agent is connected. In Milestone A, the roles are simulated by deterministic local code. Actual model participation begins only after an officially supported API adapter is implemented, configured, and tested.
+This document's Milestone A roles are simulated by deterministic local code. PR #11 adds a separate optional local Ollama adapter, but code and CI alone do not prove that Ollama or Qwen is installed or running on the owner's computer. The adapter has no tools or repository/file access; its responses are untrusted proposals. No hosted model provider is connected by this design.
