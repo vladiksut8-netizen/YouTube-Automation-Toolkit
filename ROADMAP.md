@@ -7,17 +7,18 @@ Build a local-first AI Agent Hub that can safely coordinate specialized workers,
 
 ## Current repository baseline
 - `youtube_analyzer.py`: retrieves a channel's recent public uploads using YouTube Data API v3 and exports a CSV ranked by views.
-- `agent_hub/`: first local-only dry-run prototype; no external model provider is connected.
+- `agent_hub/`: local Hub with offline dry-run, read-only GitHub issue intake, and an optional local Ollama adapter; no hosted model provider is connected.
 - `docs/AGENT_HUB_MVP.md`: architecture and phased implementation plan for the Hub.
 - `requirements.txt`: currently no third-party packages are required.
 - `.env.example`: documents the local `YOUTUBE_API_KEY` environment variable.
 - `.gitignore`: excludes local secrets and generated reports.
 
-Important: the analyzer has not yet been executed against the live YouTube API in the owner's local environment. The Agent Hub's unit tests and smoke commands must also pass in a real Python environment before its draft PR is accepted.
+Important: the analyzer has not yet been executed against the live YouTube API in the owner's local environment. PRs #8–#11 have passing GitHub Actions runs on their reviewed commits, but the Hub has not yet been smoke-tested on the owner's computer. The local Ollama/Qwen adapter is code- and CI-tested only; do not call it operational until the owner completes the local setup and smoke test.
 
 ## Priorities
 
 ### P0-A — Agent Hub offline foundation
+Status: the offline core is implemented in PR #9; CI passed on Python 3.9, 3.11, and 3.13. PRs #8–#11 remain Draft and require review; local computer verification is still pending.
 - Validate bounded task JSON.
 - Route tasks deterministically to research, analysis, implementation, or review roles.
 - Simulate handoffs locally without network access or provider credentials.
@@ -34,20 +35,28 @@ This remains an independent safety track and must not be silently dropped while 
 - Owner performs a live YouTube API smoke test locally before acceptance.
 
 ### P1 — GitHub task intake (read-only)
+Status: implemented in PR #10; CI passed on Python 3.9, 3.11, and 3.13. The integration performs GET requests only and remains under review.
 - Read explicitly labeled GitHub Issues as bounded task records.
 - Validate and route tasks through the Hub.
 - Preserve issue numbers and URLs in results.
 - Treat issue descriptions and comments as untrusted input.
 - Do not automatically post comments, create branches, or merge changes.
 
-### P2 — First real model adapter
-- Select one provider only after checking official API availability, pricing/free quota, rate limits, data handling, and key management.
-- Keep provider calls disabled by default.
-- Enforce call, token, runtime, retry, and spend limits.
-- Do not assume a consumer chat subscription includes API access.
-- Require explicit owner approval before any paid use or secret configuration.
+### P2 — First local model worker (Qwen via Ollama)
+Status: optional local adapter implemented in PR #11; CI passed on Python 3.9, 3.11, and 3.13. The owner's Ollama/model installation and local smoke test are still pending.
+- Keep invocation explicit with `--ollama`; `--dry-run` remains a separate mode.
+- Restrict requests to loopback, disable environment proxies and redirects, and never execute model output.
+- Treat all model results as untrusted proposals; verify evidence and tests independently.
+- Do not describe Qwen as connected or operational until the local smoke test succeeds.
 
-### P3 — YouTube Analyzer as the Hub's first managed project
+### P3 — Additional agents (approval-gated)
+- Design role-specific adapters only against officially documented, supported interfaces.
+- For each provider, review API availability, pricing/free quota, rate limits, data retention, training/data handling, and credential requirements.
+- Connect any additional hosted agent only after separate explicit owner approval for that provider and scope.
+- Do not automate consumer chat interfaces or assume a chat subscription includes API access.
+- Keep provider calls disabled by default; no paid service or external account is enabled without approval.
+
+### P4 — YouTube Analyzer as the Hub's first managed project
 - Give the Hub bounded research, analysis, implementation, and review tasks related to YouTube.
 - Keep YouTube Data API collection deterministic and separate from AI interpretation.
 - Compare public channels using consistent sample windows.
@@ -55,7 +64,7 @@ This remains an independent safety track and must not be silently dropped while 
 - Clearly state that competitor impressions, CTR, retention, and private watch-time analytics are not public.
 - Separate verified facts, interpretations, and unverified claims.
 
-### P4 — Research brief and packaging
+### P5 — Research brief and packaging
 - Create a structured brief for a selected idea.
 - Draft title and thumbnail concepts.
 - Include evidence links and uncertainty labels.
