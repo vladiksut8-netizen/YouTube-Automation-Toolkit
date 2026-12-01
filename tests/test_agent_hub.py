@@ -339,9 +339,19 @@ class OllamaAdapterTests(unittest.TestCase):
         with patch(
             "agent_hub.ollama_adapter.urllib.request.build_opener",
             return_value=opener,
-        ):
+        ) as build_opener:
             result = OllamaAdapter("qwen3.5:4b").run(VALID_TASK)
 
+        import urllib.request
+        from agent_hub.ollama_adapter import _NoRedirect
+
+        handlers = build_opener.call_args.args
+        self.assertTrue(any(
+            isinstance(handler, urllib.request.ProxyHandler)
+            and handler.proxies == {}
+            for handler in handlers
+        ))
+        self.assertTrue(any(isinstance(handler, _NoRedirect) for handler in handlers))
         self.assertEqual(opener.request.full_url, LOCAL_CHAT_URL)
         self.assertEqual(opener.request.get_method(), "POST")
         self.assertEqual(opener.timeout, 120)
