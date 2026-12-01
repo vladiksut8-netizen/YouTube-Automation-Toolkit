@@ -1,6 +1,6 @@
 # Multi-Agent Orchestration Plan
 
-Status: design baseline only. No external model provider is connected by this document.
+Status: operating design for the staged Hub. PR #9 implements the offline core, PR #10 adds read-only GitHub intake, and PR #11 adds an optional local Ollama adapter. The local adapter has not been smoke-tested on the owner's computer; no hosted model provider is connected.
 
 ## Goal
 
@@ -8,7 +8,7 @@ Coordinate a small team of AI agents around the YouTube research toolkit, using 
 
 ## Current operating mode
 
-Until provider APIs and credentials are deliberately configured, coordination is GitHub-based and semi-manual:
+Current coordination is GitHub-based and semi-manual. The local Ollama worker is optional and must be invoked explicitly; it has no tools or repository/file access:
 
 1. The project lead creates a scoped GitHub Issue with task, context, constraints, and acceptance criteria.
 2. A coding or research agent reads `AGENTS.md`, `README.md`, and the issue.
@@ -73,31 +73,35 @@ Owner approves merge or external action
 - Use a separate reviewer for meaningful code changes.
 - Do not claim agents can message each other directly or run in the background.
 
-### Phase 1 — Close product P0 first
+### Phase 1 — Safely accept the local Agent Hub foundation
 
-- Add mocked unit tests for the YouTube analyzer.
-- Fix CSV formula injection.
-- Verify validation, API errors, sorting, and empty-channel behavior.
-- Document Windows and macOS setup.
-- Have the owner perform and record a live API smoke test locally; never request the API key in chat.
+- Review PRs #8 and #9 for the offline dry-run design and core.
+- Confirm task validation, deterministic role routing, bounded input, metadata-only audit logging, and no task execution.
+- Require passing CI on the exact reviewed commits and complete code review before acceptance.
+- Keep PRs in Draft until review is complete; do not merge automatically.
 
-### Phase 2 — Minimal orchestrator prototype
+### Phase 2 — Verify the first local worker: Qwen through Ollama
 
-- Implement a local command-line Python orchestrator.
-- Start with one provider adapter and one reviewer adapter only after the owner chooses providers and confirms API access.
-- Read tasks from explicitly labeled GitHub Issues.
-- Require explicit per-run limits for calls, time, and spend.
-- Save task outputs as issue comments or draft PRs.
-- Default to dry-run; no automatic merge, publishing, or paid action.
+- Use the optional adapter in PR #11 only after checking the owner's computer and available storage.
+- Keep the explicit `--ollama` switch; dry-run remains separate.
+- Ensure requests stay on loopback with environment proxies and redirects disabled.
+- The model receives no tools or repository access. Treat its output as a proposal, not proof of completed work.
+- The owner completes the local installation and smoke test; CI is not a substitute.
 
-### Phase 3 — Multi-provider team
+### Phase 3 — Design and onboard additional agents only with separate approval
 
-- Add providers one at a time after verifying official API docs, pricing, quotas, data retention, and key storage.
-- Add independent review and retry limits.
-- Add structured evaluation examples so agent quality can be measured.
-- Keep provider-specific prompts and results traceable.
+- Use only officially documented, supported provider APIs.
+- Review pricing/free quotas, rate limits, data handling, retention, and key management for each provider.
+- Obtain separate explicit owner approval before connecting each additional agent or account.
+- Do not automate consumer chat interfaces or assume subscriptions include API access.
 
-### Phase 4 — Controlled automation
+### Phase 4 — Make YouTube Analyzer the Hub's first managed project
+
+- Keep YouTube Data API collection deterministic and separate from AI interpretation.
+- Finish the Analyzer's independent P0 safety track and owner-performed live API smoke test.
+- Give the Hub bounded research, analysis, implementation, and review tasks; keep every proposed code change under human review.
+
+### Phase 5 — Controlled automation
 
 - Consider scheduled/background execution only after local runs are reliable.
 - Add monitoring, failure alerts, rate-limit handling, and a kill switch.
@@ -139,4 +143,4 @@ Before adding any provider, verify:
 
 ## Current limitations
 
-This plan does not connect Claude, Qwen, Grok, DeepSeek, or Freebuff. Direct agent-to-agent communication requires supported provider APIs or another explicitly configured integration. Until then, GitHub Issues and PRs are the shared handoff mechanism.
+The local Ollama adapter in PR #11 is implemented in code but is not yet verified on the owner's computer. It cannot access files, tools, or GitHub and does not prove that a task was completed. No hosted Claude, Grok, DeepSeek, or Freebuff API integration is connected. There is no direct agent-to-agent chat; GitHub Issues and PRs remain the shared handoff mechanism.
