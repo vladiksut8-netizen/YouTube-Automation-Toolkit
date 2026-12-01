@@ -88,7 +88,9 @@ ollama run qwen3.5:4b
 python -m agent_hub run examples/sample_task.json --ollama --model qwen3.5:4b
 ```
 
-The adapter sends requests only to `127.0.0.1` on the local computer, does not follow redirects, does not provide tools to the model, and never executes model output. Use `--dry-run` when you only want to simulate the handoff.
+The adapter sends requests only to `127.0.0.1` on the local computer, explicitly disables environment HTTP proxies and redirects, does not provide tools to the model, and never executes model output. Use `--dry-run` when you only want to simulate the handoff.
+
+The model receives only the supplied task record; it cannot inspect local files, read the repository, run tests, or make changes. Its structured response is an unverified proposal. A `completed` status means only that the model returned a validly structured response, not that the requested work was actually performed or independently checked.
 
 Model speed and suitability depend on the computer's memory and processor. Check the model size and your computer's available storage before downloading it.
 
@@ -118,7 +120,7 @@ Run the tests:
 python -m unittest discover -s tests -v
 ```
 
-Provider integrations, GitHub issue intake, background execution, and automatic repository writes are not part of this prototype.
+The current prototype includes read-only GitHub issue intake and an optional local Ollama worker. It does not include hosted/cloud model providers, background execution, or automatic repository writes.
 
 ## Project structure
 
