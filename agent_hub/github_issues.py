@@ -22,6 +22,13 @@ class GitHubIssueError(ValueError):
     """Raised when a GitHub issue cannot be safely loaded as a task."""
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Reject redirects so authenticated intake stays on the fixed GitHub API host."""
+
+    def redirect_request(self, request, response, code, message, headers, new_url):
+        return None
+
+
 def _validate_repository(repository: str) -> str:
     if not isinstance(repository, str) or not REPOSITORY_RE.fullmatch(repository):
         raise GitHubIssueError("Repository must use the owner/name format.")
@@ -42,9 +49,11 @@ def _request_json(url: str, token: str | None = None) -> Any:
 
     request = urllib.request.Request(url, headers=headers, method="GET")
     try:
-        with urllib.request.urlopen(
-            request, timeout=DEFAULT_TIMEOUT_SECONDS
-        ) as response:
+        opener = urllib.request.build_opener(
+            urllib.request.ProxyHandler({}),
+            _NoRedirect(),
+        )
+        with opener.open(request, timeout=DEFAULT_TIMEOUT_SECONDS) as response:
             raw = response.read(MAX_RESPONSE_BYTES + 1)
     except urllib.error.HTTPError as exc:
         # Never include request headers or credentials in the error message.
