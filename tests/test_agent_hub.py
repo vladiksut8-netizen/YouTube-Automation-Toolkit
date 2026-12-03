@@ -17,7 +17,7 @@ from agent_hub.ollama_adapter import (
     OllamaAdapter,
     OllamaError,
 )
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from agent_hub.core import (
     TaskValidationError,
     append_audit,
@@ -222,52 +222,62 @@ class GitHubIssueIntakeTests(unittest.TestCase):
             issue_to_task(issue, "example/project")
 
     def test_invalid_repository_is_rejected_before_network(self):
-        with patch("agent_hub.github_issues.urllib.request.urlopen") as urlopen:
+        with patch("agent_hub.github_issues.urllib.request.build_opener") as build_opener:
             with self.assertRaises(GitHubIssueError):
                 fetch_issue_task("../not-a-repository", 42)
-            urlopen.assert_not_called()
+            build_opener.assert_not_called()
 
     def test_fetch_uses_get_and_returns_task(self):
         import json
 
         payload = json.dumps(VALID_ISSUE).encode("utf-8")
+        opener = FakeOpener(FakeResponse(payload))
         with patch(
-            "agent_hub.github_issues.urllib.request.urlopen",
-            return_value=FakeResponse(payload),
-        ) as urlopen:
+            "agent_hub.github_issues.urllib.request.build_opener",
+            return_value=opener,
+        ) as build_opener:
             task = fetch_issue_task("example/project", 42, token="test-token")
-        request = urlopen.call_args.args[0]
+        import urllib.request
+        from agent_hub.github_issues import _NoRedirect
+        handlers = build_opener.call_args.args
+        self.assertTrue(any(
+            isinstance(handler, urllib.request.ProxyHandler) and handler.proxies == {}
+            for handler in handlers
+        ))
+        self.assertTrue(any(isinstance(handler, _NoRedirect) for handler in handlers))
+        request = opener.request
         self.assertEqual(request.get_method(), "GET")
         self.assertEqual(request.get_header("Authorization"), "Bearer test-token")
         self.assertEqual(task["task_id"], "example/project#42")
 
     def test_invalid_token_is_rejected_before_network(self):
-        with patch("agent_hub.github_issues.urllib.request.urlopen") as urlopen:
+        with patch("agent_hub.github_issues.urllib.request.build_opener") as build_opener:
             with self.assertRaises(GitHubIssueError):
                 fetch_issue_task("example/project", 42, token="bad\ntoken")
-            urlopen.assert_not_called()
+            build_opener.assert_not_called()
 
     def test_queue_skips_pull_requests_and_returns_labeled_tasks(self):
         import json
 
         pull_request = {"pull_request": {"url": "https://api.github.com/..." }}
         payload = json.dumps([VALID_ISSUE, pull_request]).encode("utf-8")
+        opener = FakeOpener(FakeResponse(payload))
         with patch(
-            "agent_hub.github_issues.urllib.request.urlopen",
-            return_value=FakeResponse(payload),
-        ) as urlopen:
+            "agent_hub.github_issues.urllib.request.build_opener",
+            return_value=opener,
+        ):
             tasks = fetch_issue_queue("example/project", limit=5)
         self.assertEqual(len(tasks), 1)
         self.assertEqual(tasks[0]["task_id"], "example/project#42")
-        request = urlopen.call_args.args[0]
+        request = opener.request
         self.assertEqual(request.get_method(), "GET")
         self.assertIn("per_page=5", request.full_url)
 
     def test_queue_limit_is_bounded_before_network(self):
-        with patch("agent_hub.github_issues.urllib.request.urlopen") as urlopen:
+        with patch("agent_hub.github_issues.urllib.request.build_opener") as build_opener:
             with self.assertRaises(GitHubIssueError):
                 fetch_issue_queue("example/project", limit=51)
-            urlopen.assert_not_called()
+            build_opener.assert_not_called()
 
     def test_cli_fetch_issue_calls_read_only_loader(self):
         task = {"task_id": "example/project#42", "role": "research"}
@@ -292,11 +302,13 @@ class GitHubIssueIntakeTests(unittest.TestCase):
     def test_http_error_does_not_expose_token(self):
         import urllib.error
 
+        opener = FakeOpener(None)
+        opener.open = Mock(side_effect=urllib.error.HTTPError(
+            "https://api.github.com/", 401, "unauthorized", {}, None
+        ))
         with patch(
-            "agent_hub.github_issues.urllib.request.urlopen",
-            side_effect=urllib.error.HTTPError(
-                "https://api.github.com/", 401, "unauthorized", {}, None
-            ),
+            "agent_hub.github_issues.urllib.request.build_opener",
+            return_value=opener,
         ):
             with self.assertRaises(GitHubIssueError) as raised:
                 fetch_issue_task("example/project", 42, token="secret-token")
