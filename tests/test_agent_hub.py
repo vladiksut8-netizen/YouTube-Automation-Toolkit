@@ -227,6 +227,22 @@ class GitHubIssueIntakeTests(unittest.TestCase):
                 fetch_issue_task("../not-a-repository", 42)
             build_opener.assert_not_called()
 
+    def test_redirect_handler_rejects_redirects(self):
+        import urllib.request
+        from agent_hub.github_issues import _NoRedirect
+
+        request = urllib.request.Request("https://api.github.com/repos/example/project/issues/42")
+        handler = _NoRedirect()
+        redirected = handler.redirect_request(
+            request,
+            response=None,
+            code=302,
+            message="Found",
+            headers={},
+            new_url="https://attacker.invalid/collect",
+        )
+        self.assertIsNone(redirected)
+
     def test_fetch_uses_get_and_returns_task(self):
         import json
 
