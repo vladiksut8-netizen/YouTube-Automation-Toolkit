@@ -16,6 +16,7 @@ from agent_hub.ollama_adapter import (
     LOCAL_CHAT_URL,
     OllamaAdapter,
     OllamaError,
+    RESULT_SCHEMA,
 )
 from unittest.mock import Mock, patch
 from agent_hub.core import (
@@ -385,7 +386,8 @@ class OllamaAdapterTests(unittest.TestCase):
         self.assertEqual(opener.timeout, 120)
         request_body = json.loads(opener.request.data.decode("utf-8"))
         self.assertEqual(request_body["model"], "qwen3.5:4b")
-        self.assertEqual(request_body["format"], "json")
+        self.assertEqual(request_body["format"], RESULT_SCHEMA)
+        self.assertEqual(set(request_body["format"]["required"]), set(RESULT_SCHEMA["required"]))
         self.assertFalse(request_body["stream"])
         self.assertNotIn("tools", request_body)
         self.assertEqual(result["provider"], "ollama:qwen3.5:4b")
