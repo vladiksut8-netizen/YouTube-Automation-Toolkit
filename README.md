@@ -92,6 +92,14 @@ The adapter sends requests only to `127.0.0.1` on the local computer, explicitly
 
 The model receives only the supplied task record; it cannot inspect local files, read the repository, run tests, or make changes. Its structured response is an unverified proposal. A `completed` status means only that the model returned a validly structured response, not that the requested work was actually performed or independently checked.
 
+For a lightweight connectivity check that does not require web research or local file access, use the dedicated smoke-test task:
+
+```powershell
+python -m agent_hub run examples/ollama_smoke_test.json --ollama --model qwen2.5:0.5b
+```
+
+This checks whether the local model can return a structured response using only the supplied context. It does not test web research, file editing, or autonomous execution.
+
 Model speed and suitability depend on the computer's memory and processor. Check the model size and your computer's available storage before downloading it.
 
 ### Read-only GitHub task intake
