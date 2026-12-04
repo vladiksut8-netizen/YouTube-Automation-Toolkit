@@ -1,0 +1,16 @@
+{
+  "task_id": "ollama-smoke-001",
+  "role": "analysis",
+  "objective": "Confirm that the local model received this task and summarize the supplied context in one or two sentences.",
+  "context": "This is a local connectivity and structured-output smoke test. The task was passed to the model through AI Agent Hub and Ollama. No external research is required.",
+  "constraints": [
+    "Use only the information in this task record.",
+    "Do not claim to have searched the web, inspected files, or run tests.",
+    "Do not execute commands or change repository files."
+  ],
+  "acceptance_criteria": [
+    "Return a concise summary of the supplied context.",
+    "Identify the supplied context as the evidence.",
+    "Use completed only if the summary can be produced from the supplied context; otherwise use blocked."
+  ]
+}
