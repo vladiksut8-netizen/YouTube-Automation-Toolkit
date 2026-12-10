@@ -149,12 +149,15 @@ def issue_to_task(issue: Any, repository: str) -> dict[str, Any]:
     if not isinstance(html_url, str):
         raise GitHubIssueError("Issue URL is missing or invalid.")
     parsed_url = urlsplit(html_url)
+    expected_path = f"/{repository}/issues/{number}"
     if (
         parsed_url.scheme != "https"
         or parsed_url.hostname != "github.com"
-        or not parsed_url.path.startswith("/")
+        or parsed_url.path.casefold() != expected_path.casefold()
+        or parsed_url.query
+        or parsed_url.fragment
     ):
-        raise GitHubIssueError("Issue URL is missing or invalid.")
+        raise GitHubIssueError("Issue URL does not match the fetched repository and issue.")
 
     task = {
         "task_id": f"{repository}#{number}",
