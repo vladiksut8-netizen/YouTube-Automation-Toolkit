@@ -221,6 +221,22 @@ class GitHubIssueIntakeTests(unittest.TestCase):
         with self.assertRaises(GitHubIssueError):
             issue_to_task(issue, "example/project")
 
+    def test_issue_url_must_match_repository_and_number(self):
+        issue = dict(
+            VALID_ISSUE,
+            html_url="https://github.com/other/repository/issues/999",
+        )
+        with self.assertRaises(GitHubIssueError):
+            issue_to_task(issue, "example/project")
+
+    def test_issue_url_allows_case_insensitive_repository_path(self):
+        issue = dict(
+            VALID_ISSUE,
+            html_url="https://github.com/Example/Project/issues/42",
+        )
+        task = issue_to_task(issue, "example/project")
+        self.assertEqual(task["task_id"], "example/project#42")
+
     def test_invalid_repository_is_rejected_before_network(self):
         with patch("agent_hub.github_issues.urllib.request.build_opener") as build_opener:
             with self.assertRaises(GitHubIssueError):
