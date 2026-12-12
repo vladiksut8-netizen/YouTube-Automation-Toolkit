@@ -54,9 +54,9 @@ try {
         throw "The cloned branch is not at the expected reviewed commit. No tests were run."
     }
 
-    Invoke-NativeCheck "Local unit tests" { python -m unittest discover -s (Join-Path $work "tests") -v }
     Push-Location $work
     try {
+        Invoke-NativeCheck "Local unit tests" { python -m unittest discover -s tests -v }
         Invoke-NativeCheck "Validate sample task" { python -m agent_hub validate examples/sample_task.json }
         Invoke-NativeCheck "Build task plan" { python -m agent_hub plan examples/sample_task.json }
         Invoke-NativeCheck "Offline dry-run" { python -m agent_hub run examples/sample_task.json --dry-run }
